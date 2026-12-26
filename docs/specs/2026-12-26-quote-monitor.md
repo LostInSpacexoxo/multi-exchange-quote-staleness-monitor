@@ -13,3 +13,7 @@ Offline help and exchange listing work. All ten SDKs supply keyless reads. Age, 
 
 ## Test plan
 Cover math and watch state, CLI validation, formats and caps, mocked public reads and signed SDK requests including attribution. Run strict type checks, lint, offline tests, build, disabled live gate and isolated package smoke tests. Provide opt-in live public tests but do not contact production during development.
+
+## Planner and output details
+- Guard-plan watches the target against peers. A stale target can produce one bounded cancel recommendation and an optional hedge on an explicitly selected healthy venue and side. Live planning checks environment variables and reconfirms staleness before emitting actions. No private requests or execution.
+- Aged books are stale even if trades continue. Old trades on a fresh book are degraded. Exclude crossed/locked books and failures from the median. NDJSON includes healthy observations so consumers can detect recoveries.

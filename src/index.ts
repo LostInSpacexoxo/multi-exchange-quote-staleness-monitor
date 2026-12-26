@@ -1,3 +1,5 @@
+export { type Format, formatSnapshot } from "./format.js"
+export { type Action, type GuardOptions, guardPlan } from "./guard.js"
 export type * from "./model.js"
 export { exchanges } from "./model.js"
 export { check, median, watch } from "./monitor.js"
