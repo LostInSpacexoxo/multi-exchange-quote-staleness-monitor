@@ -1,8 +1,8 @@
 import {
   type Exchange,
-  type Market,
   exchanges,
   integer,
+  type Market,
   normalize,
   type Options,
   type Reader,

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { check } from "../dist/index.js"
+import { check, watch } from "../dist/index.js"
 import { mock } from "./mock.mjs"
 
 for (const market of ["spot", "perp"]) {
@@ -133,3 +133,38 @@ for (const market of ["spot", "perp"]) {
     }
   })
 }
+
+test("Hyperliquid reuses SDK metadata while polling both live endpoints", async () => {
+  let metadata = 0,
+    books = 0,
+    trades = 0
+  mock()
+    .persist()
+    .post("/info")
+    .reply((_, body) => {
+      const time = Date.now()
+      if (body.type === "l2Book") {
+        books++
+        return [200, { levels: [[{ px: "100", sz: "2" }], [{ px: "100.1", sz: "3" }]], time }]
+      }
+      if (body.type === "recentTrades") {
+        trades++
+        return [200, [{ time }]]
+      }
+      metadata++
+      const info = {
+        allPerpMetas: [{ universe: [{ name: "BTC" }] }],
+        spotMeta: { tokens: [], universe: [] },
+        perpDexs: [null],
+      }
+      return [200, info[body.type]]
+    })
+  for await (const snapshot of watch({
+    symbol: "BTC/USDT",
+    exchanges: ["hyperliquid"],
+    intervalMs: 1,
+  })) {
+    assert.equal(snapshot.venues[0].status, "healthy")
+  }
+  assert.deepEqual([metadata, books, trades], [3, 3, 3])
+})

@@ -140,3 +140,35 @@ test("validates library options before reads", async () => {
     await assert.rejects(check({ ...options, ...change }, async () => book()))
   }
 })
+
+test("watch cancellation stops a pending read even if the reader ignores its signal", async () => {
+  const controller = new AbortController()
+  const stream = watch({ ...options, signal: controller.signal }, () => new Promise(() => {}))
+  const pending = stream.next()
+  controller.abort()
+  assert.equal((await pending).done, true)
+})
+test("quiet trades, missing peers and unsorted books have explicit diagnostics", async () => {
+  const { venues, medianMid } = await check(
+    options,
+    read({
+      binance: {
+        ...book(),
+        tradeTimeMs: now - 60000,
+        bids: [
+          [90, 1],
+          [99.9, 1],
+        ],
+      },
+      bybit: { ...book(), asks: [[99, 1]] },
+      okx: { ...book(), tradeTimeMs: null, asks: [] },
+    }),
+  )
+  assert.equal(venues[0].bid, 99.9)
+  assert.deepEqual(venues[0].flags, ["old-trade"])
+  assert.equal(venues[0].status, "degraded")
+  assert.equal(medianMid, 100)
+  const empty = await check(options, async () => ({ ...book(), asks: [[99, 1]] }))
+  assert.equal(empty.medianMid, null)
+  assert.equal(empty.venues[0].divergenceBps, null)
+})

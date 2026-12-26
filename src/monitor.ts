@@ -12,7 +12,7 @@ import {
   type Snapshot,
   type WatchOptions,
 } from "./model.js"
-import { readBook } from "./read.js"
+import { createReader } from "./read.js"
 
 export function median(values: readonly number[]): number | null {
   if (!values.length) return null
@@ -52,9 +52,9 @@ function measure(book: Book, depth: number) {
     ask = asks[0]?.[0]
   if (!bid || !ask || !Number.isFinite(bid + ask)) throw Error()
   const mid = (bid + ask) / 2
-  const fingerprint = JSON.stringify([bids.slice(0, depth), asks.slice(0, depth)])
+  const fingerprint = JSON.stringify([book.instrument, bids.slice(0, depth), asks.slice(0, depth)])
   return {
-    book: { ...book, bids, asks },
+    book: { instrument: book.instrument, bookTimeMs, tradeTimeMs, bids, asks },
     timestamp,
     bid,
     ask,
@@ -65,17 +65,29 @@ function measure(book: Book, depth: number) {
 }
 
 async function sample(venue: Venue, settings: Settings, read: Reader, signal?: AbortSignal) {
-  const timeout = AbortSignal.timeout(10000)
-  const request = signal ? AbortSignal.any([signal, timeout]) : timeout
+  // Bound the poll even for a reader that does not honor its abort signal.
+  const controller = new AbortController()
+  const cancel = () => controller.abort()
+  const timeout = setTimeout(cancel, 10000)
+  signal?.addEventListener("abort", cancel, { once: true })
+  const cancelled = new Promise<never>((_, reject) => {
+    controller.signal.addEventListener("abort", () => reject(Error()), { once: true })
+  })
   let book: Book
   try {
-    book = await read(venue.exchange, settings.symbol, venue.market, request)
+    book = await Promise.race([
+      read(venue.exchange, settings.symbol, venue.market, controller.signal),
+      cancelled,
+    ])
   } catch {
     return {
       ...venue,
       status: "error",
-      error: timeout.aborted ? "timeout" : "read-failed",
+      error: controller.signal.aborted ? "timeout" : "read-failed",
     } satisfies Failure
+  } finally {
+    clearTimeout(timeout)
+    signal?.removeEventListener("abort", cancel)
   }
   try {
     return { ...venue, ...measure(book, settings.topN), status: "ok" as const }
@@ -162,13 +174,13 @@ function createPoll(settings: Settings, read: Reader) {
   }
 }
 
-export async function check(options: Options, read: Reader = readBook): Promise<Snapshot> {
+export async function check(options: Options, read: Reader = createReader()): Promise<Snapshot> {
   return createPoll(normalize(options), read)()
 }
 
 export async function* watch(
   options: WatchOptions,
-  read: Reader = readBook,
+  read: Reader = createReader(options.signal),
 ): AsyncGenerator<Snapshot> {
   const polls = integer(options.polls ?? 3, "polls")
   const interval = integer(options.intervalMs ?? 2000, "interval-ms", 1, 2147483647)
