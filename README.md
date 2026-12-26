@@ -45,6 +45,29 @@ npx multi-exchange-quote-staleness-monitor watch --symbol BTC/USDT --polls 3 --i
 - **CSV** has one header per invocation and one row per venue per poll. CSV and table summarize the book.
 - Exit code 1 indicates an invalid command, a failed plan or a venue error during monitoring. Degraded and stale observations are reported in the data and do not by themselves change the exit code. Help and exchange listing work offline.
 
+### Live output
+
+Actual keyless output from 26 December 2026. Values change with the market.
+
+```sh
+npx multi-exchange-quote-staleness-monitor check --symbol BTC/USDT --exchanges all --format table
+```
+
+```text
+2026-12-26T09:15:03.645Z BTC/USDT medianMid=49169.767499999994
+exchange     market  instrument  status    bid       ask       mid                 ageMs  tradeAgeMs  spreadBps  divergenceBps  identicalPolls  flags
+gateio       spot    BTC_USDT    healthy   49170.7   49170.8   49170.75            1817   6135        0.02       0.20           1               -
+kucoin       spot    BTC-USDT    healthy   49167     49167.1   49167.05            382    3492        0.02       0.55           1               -
+coinbase     spot    BTC-USD     healthy   49127.3   49127.31  49127.305           1267   1831        0.00       8.64           1               -
+hyperliquid  perp    BTC         healthy   49148     49149     49148.5             66     1420        0.20       4.33           1               -
+kraken       spot    XBTUSDT     degraded  49166.9   49176.2   49171.55            1645   45596       1.89       0.36           1               old-trade
+htx          spot    btcusdt     degraded  49172     49172.01  49172.005000000005  1605   37801       0.00       0.46           1               old-trade
+binance      spot    BTCUSDT     healthy   49169.38  49169.39  49169.384999999995  4154   4154        0.00       0.08           1               -
+bybit        spot    BTCUSDT     healthy   49165.8   49165.9   49165.850000000006  71     165         0.02       0.80           1               -
+okx          spot    BTC-USDT    healthy   49170.1   49170.2   49170.149999999994  243    1932        0.02       0.08           1               -
+bitget       spot    BTCUSDT     healthy   49171.15  49171.16  49171.155           295    1157        0.00       0.28           1               -
+```
+
 ## Markets and SDKs
 
 The monitor calls the Siebly SDK REST methods directly for books and trades. The SDKs provide typed requests, handle exchange-specific signing and attribution, and support reconnects for WebSocket consumers. This version polls REST snapshots. It leaves broker tags, order ID prefixes, partner signatures, referrals and channel headers under SDK control.
